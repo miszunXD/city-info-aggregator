@@ -4,6 +4,13 @@ server:
 spring:
   application:
     name: city-service
+  cloud:
+    openfeign:
+      client:
+        config:
+          nominatim:
+            connect-timeout: 2000
+            read-timeout: 5000
 
 management:
   endpoints:
@@ -14,3 +21,8 @@ management:
     health:
       probes:
         enabled: true
+
+clients:
+  nominatim:
+    url: https://nominatim.openstreetmap.org
+    user-agent: city-info-aggregator (https://github.com/miszunXD/city-info-aggregator)
