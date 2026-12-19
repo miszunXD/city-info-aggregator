@@ -3,7 +3,14 @@ server:
 
 spring:
   application:
-    name: info-service
+    name: city-service
+  cloud:
+    openfeign:
+      client:
+        config:
+          nominatim:
+            connect-timeout: 2000
+            read-timeout: 5000
 
 management:
   endpoints:
@@ -14,3 +21,8 @@ management:
     health:
       probes:
         enabled: true
+
+clients:
+  wikipedia:
+    url: https://pl.wikipedia.org
+    user-agent: city-info-aggregator (https://github.com/miszunXD/city-info-aggregator)
