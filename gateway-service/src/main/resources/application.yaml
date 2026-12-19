@@ -10,7 +10,7 @@ spring:
         config:
           default:
             connect-timeout: 2000
-            read-timeout: 8000
+            read-timeout: 12000
 
 management:
   endpoints:
@@ -50,7 +50,7 @@ resilience4j:
   timelimiter:
     configs:
       default:
-        timeout-duration: 10s
+        timeout-duration: 15s
     instances:
       weather:
         base-config: default

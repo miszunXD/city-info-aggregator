@@ -9,11 +9,11 @@ spring:
       client:
         config:
           wikipedia:
-            connect-timeout: 2000
-            read-timeout: 5000
+            connect-timeout: 1000
+            read-timeout: 3000
           frankfurter:
-            connect-timeout: 2000
-            read-timeout: 5000
+            connect-timeout: 1000
+            read-timeout: 3000
 
 management:
   endpoints:
@@ -31,3 +31,24 @@ clients:
     user-agent: city-info-aggregator (https://github.com/miszunXD/city-info-aggregator)
   frankfurter:
     url: https://api.frankfurter.dev
+
+resilience4j:
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - feign.RetryableException
+          - feign.FeignException$TooManyRequests
+          - feign.FeignException$InternalServerError
+          - feign.FeignException$BadGateway
+          - feign.FeignException$ServiceUnavailable
+          - feign.FeignException$GatewayTimeout
+    instances:
+      wikipedia:
+        base-config: default
+      frankfurter:
+        base-config: default
