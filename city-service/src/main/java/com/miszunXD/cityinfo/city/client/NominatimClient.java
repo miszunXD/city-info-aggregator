@@ -12,7 +12,7 @@ import java.util.List;
              configuration = NominatimConfig.class)
 public interface NominatimClient {
 
-    @GetMapping("/search?format=jsonv2&addressdetails=1&limit=1")
+    @GetMapping("/search?format=jsonv2&addressdetails=1&limit=1&featureType=city")
     List<NominatimPlace> search(@RequestParam("q") String query,
                                 @RequestParam("accept-language") String language);
 }
