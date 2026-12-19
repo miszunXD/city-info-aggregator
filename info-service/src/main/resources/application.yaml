@@ -4,6 +4,16 @@ server:
 spring:
   application:
     name: info-service
+  cloud:
+    openfeign:
+      client:
+        config:
+          wikipedia:
+            connect-timeout: 2000
+            read-timeout: 5000
+          frankfurter:
+            connect-timeout: 2000
+            read-timeout: 5000
 
 management:
   endpoints:
@@ -14,3 +24,10 @@ management:
     health:
       probes:
         enabled: true
+
+clients:
+  wikipedia:
+    url: https://pl.wikipedia.org
+    user-agent: city-info-aggregator (https://github.com/miszunXD/city-info-aggregator)
+  frankfurter:
+    url: https://api.frankfurter.dev

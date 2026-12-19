@@ -8,7 +8,7 @@ spring:
     openfeign:
       client:
         config:
-          nominatim:
+          open-meteo:
             connect-timeout: 2000
             read-timeout: 5000
 
