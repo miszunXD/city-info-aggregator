@@ -4,6 +4,13 @@ server:
 spring:
   application:
     name: gateway-service
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 8000
 
 management:
   endpoints:
@@ -14,3 +21,11 @@ management:
     health:
       probes:
         enabled: true
+
+clients:
+  city-service:
+    url: http://localhost:8081
+  weather-service:
+    url: http://localhost:8082
+  info-service:
+    url: http://localhost:8083
