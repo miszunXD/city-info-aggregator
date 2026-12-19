@@ -3,12 +3,15 @@ server:
 
 spring:
   application:
-    name: city-service
+    name: info-service
   cloud:
     openfeign:
       client:
         config:
-          nominatim:
+          wikipedia:
+            connect-timeout: 2000
+            read-timeout: 5000
+          frankfurter:
             connect-timeout: 2000
             read-timeout: 5000
 
@@ -26,3 +29,5 @@ clients:
   wikipedia:
     url: https://pl.wikipedia.org
     user-agent: city-info-aggregator (https://github.com/miszunXD/city-info-aggregator)
+  frankfurter:
+    url: https://api.frankfurter.dev

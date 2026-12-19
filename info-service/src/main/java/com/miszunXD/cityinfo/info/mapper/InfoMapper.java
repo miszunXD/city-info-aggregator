@@ -1,6 +1,8 @@
 package com.miszunXD.cityinfo.info.mapper;
 
+import com.miszunXD.cityinfo.info.client.FrankfurterResponse;
 import com.miszunXD.cityinfo.info.client.WikipediaResponse;
+import com.miszunXD.cityinfo.info.dto.FxDto;
 import com.miszunXD.cityinfo.info.dto.InfoItem;
 import org.springframework.stereotype.Component;
 
@@ -16,6 +18,10 @@ public class InfoMapper {
         return response.query().pages().stream()
                 .map(this::toInfoItem)
                 .toList();
+    }
+
+    public FxDto toFxDto(FrankfurterResponse response) {
+        return new FxDto(response.base(), response.rates(), "Frankfurter");
     }
 
     private InfoItem toInfoItem(WikipediaResponse.Page page) {
