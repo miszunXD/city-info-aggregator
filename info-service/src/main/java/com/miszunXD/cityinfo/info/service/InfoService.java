@@ -1,13 +1,16 @@
 package com.miszunXD.cityinfo.info.service;
 
 import com.miszunXD.cityinfo.info.client.FrankfurterClient;
+import com.miszunXD.cityinfo.info.client.FrankfurterResponse;
 import com.miszunXD.cityinfo.info.client.WikipediaClient;
+import com.miszunXD.cityinfo.info.client.WikipediaResponse;
 import com.miszunXD.cityinfo.info.dto.FxDto;
 import com.miszunXD.cityinfo.info.dto.InfoItem;
 import com.miszunXD.cityinfo.info.dto.InfoResponse;
 import com.miszunXD.cityinfo.info.mapper.InfoMapper;
 import com.miszunXD.cityinfo.info.model.CurrencyResolver;
 import feign.FeignException;
+import io.github.resilience4j.retry.RetryRegistry;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -26,6 +29,7 @@ public class InfoService {
     private final InfoMapper infoMapper;
     private final FrankfurterClient frankfurterClient;
     private final CurrencyResolver currencyResolver;
+    private final RetryRegistry retryRegistry;
 
     public InfoResponse getInfo(double lat, double lon, String lang, int limit, String country) {
         List<InfoItem> attractions = findAttractions(lat, lon, lang, limit);
@@ -36,7 +40,9 @@ public class InfoService {
     private List<InfoItem> findAttractions(double lat, double lon, String lang, int limit) {
         URI baseUrl = URI.create("https://" + lang + ".wikipedia.org");
         String coordinates = lat + "|" + lon;
-        return infoMapper.toInfoItems(wikipediaClient.findNearby(baseUrl, coordinates, limit));
+        WikipediaResponse response = retryRegistry.retry("wikipedia")
+                .executeSupplier(() -> wikipediaClient.findNearby(baseUrl, coordinates, limit));
+        return infoMapper.toInfoItems(response);
     }
 
     private FxDto findRates(String country) {
@@ -44,14 +50,14 @@ public class InfoService {
         if (localCurrency.isEmpty()) {
             return null;
         }
-
         String base = localCurrency.get();
         String symbols = CURRENCIES.stream()
                 .filter(currency -> !currency.equals(base))
                 .collect(Collectors.joining(","));
-
         try {
-            return infoMapper.toFxDto(frankfurterClient.latest(base, symbols));
+            FrankfurterResponse response = retryRegistry.retry("frankfurter")
+                    .executeSupplier(() -> frankfurterClient.latest(base, symbols));
+            return infoMapper.toFxDto(response);
         } catch (FeignException e) {
             return null;
         }

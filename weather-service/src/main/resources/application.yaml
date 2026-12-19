@@ -9,8 +9,13 @@ spring:
       client:
         config:
           open-meteo:
-            connect-timeout: 2000
-            read-timeout: 5000
+            logger-level: basic
+            connect-timeout: 1000
+            read-timeout: 3000
+
+logging:
+  level:
+    com.miszunXD.cityinfo.weather.client: DEBUG
 
 management:
   endpoints:
@@ -25,3 +30,22 @@ management:
 clients:
   open-meteo:
     url: https://api.open-meteo.com
+
+resilience4j:
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - feign.RetryableException
+          - feign.FeignException$TooManyRequests
+          - feign.FeignException$InternalServerError
+          - feign.FeignException$BadGateway
+          - feign.FeignException$ServiceUnavailable
+          - feign.FeignException$GatewayTimeout
+    instances:
+      open-meteo:
+        base-config: default
