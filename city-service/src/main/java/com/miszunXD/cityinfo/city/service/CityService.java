@@ -7,12 +7,14 @@ import com.miszunXD.cityinfo.city.exception.CityNotFoundException;
 import com.miszunXD.cityinfo.city.mapper.CityMapper;
 import io.github.resilience4j.retry.RetryRegistry;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class CityService {
 
     private final NominatimClient nominatimClient;
@@ -20,6 +22,7 @@ public class CityService {
     private final RetryRegistry retryRegistry;
 
     public CityDto findCity(String query, String lang) {
+        log.info("Looking up city: {}", query);
         List<NominatimPlace> places = retryRegistry.retry("nominatim")
                 .executeSupplier(() -> nominatimClient.search(query, lang));
         return places.stream()

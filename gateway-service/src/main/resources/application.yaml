@@ -11,6 +11,9 @@ spring:
           default:
             connect-timeout: 2000
             read-timeout: 12000
+    circuitbreaker:
+      resilience4j:
+        disable-time-limiter: true
 
 management:
   endpoints:
@@ -24,6 +27,9 @@ management:
   health:
     circuitbreakers:
       enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
 
 clients:
   city-service:
@@ -42,15 +48,6 @@ resilience4j:
         failure-rate-threshold: 50
         wait-duration-in-open-state: 10s
         permitted-number-of-calls-in-half-open-state: 2
-    instances:
-      weather:
-        base-config: default
-      info:
-        base-config: default
-  timelimiter:
-    configs:
-      default:
-        timeout-duration: 15s
     instances:
       weather:
         base-config: default

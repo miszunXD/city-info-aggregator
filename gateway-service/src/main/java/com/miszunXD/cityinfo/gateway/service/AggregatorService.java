@@ -28,6 +28,7 @@ public class AggregatorService {
     private final CircuitBreakerFactory<?, ?> circuitBreakerFactory;
 
     public CityAggregateResponse aggregate(String city, String lang, String units) {
+        log.info("Aggregating city: {}, lang: {}, units: {}", city, lang, units);
         Instant requestedAt = Instant.now();
 
         CityDto cityDto = cityServiceClient.getCity(city, lang);
