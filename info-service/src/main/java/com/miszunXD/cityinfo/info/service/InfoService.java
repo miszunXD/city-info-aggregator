@@ -12,6 +12,7 @@ import com.miszunXD.cityinfo.info.model.CurrencyResolver;
 import feign.FeignException;
 import io.github.resilience4j.retry.RetryRegistry;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
@@ -21,6 +22,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class InfoService {
 
     private static final List<String> CURRENCIES = List.of("PLN", "EUR", "USD");
@@ -32,6 +34,7 @@ public class InfoService {
     private final RetryRegistry retryRegistry;
 
     public InfoResponse getInfo(double lat, double lon, String lang, int limit, String country) {
+        log.info("Fetching info for lat: {}, lon: {}, country: {}", lat, lon, country);
         List<InfoItem> attractions = findAttractions(lat, lon, lang, limit);
         FxDto fx = findRates(country);
         return new InfoResponse(attractions, fx);
