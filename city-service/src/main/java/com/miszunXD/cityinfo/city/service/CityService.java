@@ -22,9 +22,10 @@ public class CityService {
     private final RetryRegistry retryRegistry;
 
     public CityDto findCity(String query, String lang) {
-        log.info("Looking up city: {}", query);
+        String normalizedQuery = query.trim().toLowerCase();
+        log.info("Looking up city: {}", normalizedQuery);
         List<NominatimPlace> places = retryRegistry.retry("nominatim")
-                .executeSupplier(() -> nominatimClient.search(query, lang));
+                .executeSupplier(() -> nominatimClient.search(normalizedQuery, lang));
         return places.stream()
                 .findFirst()
                 .map(cityMapper::toCityDto)
