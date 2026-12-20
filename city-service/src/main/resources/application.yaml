@@ -11,6 +11,10 @@ spring:
           nominatim:
             connect-timeout: 1000
             read-timeout: 3000
+  cache:
+    cache-names: nominatim
+    caffeine:
+      spec: maximumSize=1000,expireAfterWrite=24h,recordStats
 
 management:
   endpoints:
