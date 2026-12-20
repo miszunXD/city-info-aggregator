@@ -14,6 +14,10 @@ spring:
           frankfurter:
             connect-timeout: 1000
             read-timeout: 3000
+  cache:
+    cache-names: wikipedia,frankfurter
+    caffeine:
+      spec: maximumSize=1000,expireAfterWrite=1h,recordStats
 
 management:
   endpoints:
