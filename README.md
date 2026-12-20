@@ -1,19 +1,19 @@
 # City Info Aggregator
 
-Zestaw mikroserwisów, które po podaniu nazwy miasta zwracają skonsolidowane informacje:
-dane o mieście, pogodę z prognozą 24h, atrakcje z Wikipedii oraz kursy lokalnej waluty.
-Jedynym publicznym punktem wejścia jest `gateway-service`.
+A set of microservices that, given a city name, return consolidated information:
+city details, current weather with a 24h forecast, nearby attractions from Wikipedia
+and exchange rates for the local currency. `gateway-service` is the only public entry point.
 
 **Stack:** Java 17, Spring Boot 3.5, Spring Cloud OpenFeign, Resilience4j, Caffeine,
 Micrometer Tracing (Brave), Springdoc OpenAPI, JUnit 5 + WireMock, Docker Compose.
 
 ---
 
-## Architektura
+## Architecture
 
 ```mermaid
 flowchart LR
-    K[Klient] -->|GET /api/cities/city| GW[gateway-service :8080]
+    C[Client] -->|GET /api/cities/city| GW[gateway-service :8080]
     GW -->|1. /internal/city| CITY[city-service :8081]
     GW -->|2a. /internal/weather| WEATHER[weather-service :8082]
     GW -->|2b. /internal/info| INFO[info-service :8083]
@@ -23,27 +23,27 @@ flowchart LR
     INFO --> FX[(Frankfurter)]
 ```
 
-Diagram w PlantUML: [`docs/architecture.puml`](docs/architecture.puml).
+PlantUML diagram: [`docs/architecture.puml`](docs/architecture.puml).
 
-| Serwis | Port | Odpowiedzialność | Zewnętrzne API |
+| Service | Port | Responsibility | External API |
 |---|---|---|---|
-| gateway-service | 8080 | publiczny endpoint, agregacja, circuit breaker, odpowiedzi częściowe | – |
-| city-service | 8081 | wyszukanie i normalizacja miasta (nazwa, kraj, współrzędne) | Nominatim |
-| weather-service | 8082 | bieżąca pogoda i prognoza 24h | Open-Meteo |
-| info-service | 8083 | 2–3 atrakcje w okolicy + kurs lokalnej waluty | Wikipedia GeoSearch, Frankfurter |
+| gateway-service | 8080 | public endpoint, aggregation, circuit breaker, partial responses | – |
+| city-service | 8081 | city lookup and normalization (name, country, coordinates) | Nominatim |
+| weather-service | 8082 | current weather and 24h forecast | Open-Meteo |
+| info-service | 8083 | 2–3 nearby attractions + local currency exchange rates | Wikipedia GeoSearch, Frankfurter |
 
-**Przepływ żądania:**
-1. Gateway woła `city-service` synchronicznie – bez współrzędnych nie ma czego dalej szukać.
-2. Następnie **równolegle** woła `weather-service` i `info-service` (`CompletableFuture` na własnym puli wątków).
-3. Każde z tych dwóch wywołań jest owinięte circuit breakerem. Gdy któryś serwis zawiedzie,
-   gateway zwraca to, co ma, z kodem **206 Partial Content** i `meta.degraded=true`.
+**Request flow:**
+1. The gateway calls `city-service` synchronously – without coordinates there is nothing else to look up.
+2. It then calls `weather-service` and `info-service` **in parallel** (`CompletableFuture` on a dedicated thread pool).
+3. Each of these two calls is wrapped in a circuit breaker. If either service fails,
+   the gateway returns whatever it has with **206 Partial Content** and `meta.degraded=true`.
 
 ---
 
-## Uruchomienie
+## Running
 
-**Wymagania:** Docker (Docker Desktop musi być uruchomiony). Java i Maven **nie** są potrzebne –
-aplikacje budują się w kontenerach.
+**Requirements:** Docker (Docker Desktop must be running). Java and Maven are **not** required –
+the applications are built inside the containers.
 
 ```bash
 git clone https://github.com/miszunXD/city-info-aggregator.git
@@ -51,88 +51,88 @@ cd city-info-aggregator
 docker compose up --build
 ```
 
-Pierwsze uruchomienie trwa kilka minut (pobieranie zależności Maven). Gotowe, gdy wszystkie
-4 serwisy wypiszą `Started ...Application`.
+The first start takes a few minutes (Maven downloads dependencies). The system is ready when
+all 4 services print `Started ...Application`.
 
 ```bash
 curl localhost:8080/api/cities/Krakow
 ```
 
-Zatrzymanie: `Ctrl+C`, a potem `docker compose down`.
+To stop: `Ctrl+C`, then `docker compose down`.
 
-> Publicznym API jest tylko gateway (8080). Porty 8081–8083 są wystawione wyłącznie dla wygody
-> oceny i debugowania (health, Swagger serwisów wewnętrznych).
+> Only the gateway (8080) is the public API. Ports 8081–8083 are exposed purely for convenience
+> during review and debugging (health checks, Swagger UI of the internal services).
 
-**Klucze API:** żadne nie są potrzebne – wszystkie użyte API są darmowe i bez rejestracji
-(świadomy wybór, żeby `docker compose up` działał od razu).
+**API keys:** none needed – all external APIs used are free and require no registration
+(a deliberate choice so that `docker compose up` works out of the box).
 
 ---
 
-## Użyte zewnętrzne API
+## External APIs
 
-| API | Do czego | Klucz | Uwagi |
+| API | Used for | Key | Notes |
 |---|---|---|---|
-| [Nominatim (OpenStreetMap)](https://nominatim.org/release-docs/latest/api/Search/) | geokodowanie miasta | brak | wymaga nagłówka `User-Agent`, limit 1 req/s |
-| [Open-Meteo](https://open-meteo.com/en/docs) | pogoda bieżąca + prognoza 24h | brak | |
-| [Wikipedia GeoSearch](https://www.mediawiki.org/wiki/API:Geosearch) | atrakcje w promieniu 10 km | brak | wymaga nagłówka `User-Agent`, jedno zapytanie (generator) |
-| [Frankfurter](https://frankfurter.dev/) | kursy walut (dane EBC) | brak | ~30 walut |
+| [Nominatim (OpenStreetMap)](https://nominatim.org/release-docs/latest/api/Search/) | city geocoding | none | requires a `User-Agent` header, 1 req/s limit |
+| [Open-Meteo](https://open-meteo.com/en/docs) | current weather + 24h forecast | none | |
+| [Wikipedia GeoSearch](https://www.mediawiki.org/wiki/API:Geosearch) | attractions within 10 km | none | requires a `User-Agent` header, single request (generator) |
+| [Frankfurter](https://frankfurter.dev/) | exchange rates (ECB data) | none | ~30 currencies |
 
 ---
 
 ## API
 
-### Publiczne (gateway)
+### Public (gateway)
 
 `GET /api/cities/{city}?lang=pl&units=metric`
 
-| Parametr | Domyślnie | Walidacja |
+| Parameter | Default | Validation |
 |---|---|---|
-| `city` | – | 2–100 znaków |
-| `lang` | `pl` | `[a-z]{2}` – język nazw i opisów z Wikipedii |
-| `units` | `metric` | `metric` lub `imperial` |
+| `city` | – | 2–100 characters |
+| `lang` | `pl` | `[a-z]{2}` – language of names and Wikipedia descriptions |
+| `units` | `metric` | `metric` or `imperial` |
 
-| Status | Kiedy |
+| Status | When |
 |---|---|
-| 200 | pełny agregat |
-| 206 | weather- lub info-service niedostępny – reszta danych + `meta.degraded=true`, `meta.warnings` |
-| 400 | niepoprawne parametry |
-| 404 | miasto nie istnieje |
-| 502 | city-service lub Nominatim niedostępny |
+| 200 | full aggregate |
+| 206 | weather- or info-service unavailable – remaining data + `meta.degraded=true`, `meta.warnings` |
+| 400 | invalid parameters |
+| 404 | city not found |
+| 502 | city-service or Nominatim unavailable |
 
-Błędy zwracane są jako [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457)
-(`application/problem+json`) z dodatkowymi polami `errorCode` i `timestamp`.
+Errors are returned as [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457)
+(`application/problem+json`) with additional `errorCode` and `timestamp` fields.
 
-### Wewnętrzne
+### Internal
 
-| Serwis | Endpoint |
+| Service | Endpoint |
 |---|---|
 | city | `GET /internal/city?query={q}&lang=pl` → `{ name, country, lat, lon }` |
 | weather | `GET /internal/weather?lat={lat}&lon={lon}&units=metric` |
 | info | `GET /internal/info?lat={lat}&lon={lon}&lang=pl&limit=3&country=PL` |
 
-**Rozszerzenia minimalnych kontraktów z zadania:**
-- `city-service`: dodatkowy parametr `lang` – Nominatim zwraca nazwę miasta w wybranym języku.
-- `info-service`: dodatkowy parametr `country` (kod z city-service) – potrzebny do ustalenia
-  lokalnej waluty bez dodatkowego zapytania.
-- gateway, pole `meta`: dodatkowo `degraded` i `warnings` – informacja o odpowiedzi częściowej.
+**Extensions to the minimal contracts from the assignment:**
+- `city-service`: extra `lang` parameter – Nominatim returns the city name in the requested language.
+- `info-service`: extra `country` parameter (country code from city-service) – needed to determine
+  the local currency without an additional lookup.
+- gateway, `meta` field: additional `degraded` and `warnings` – information about a partial response.
 
 ### OpenAPI
 
-| Serwis | Swagger UI | Plik |
+| Service | Swagger UI | File |
 |---|---|---|
 | gateway | http://localhost:8080/swagger-ui.html | [`docs/openapi/gateway-service.yaml`](docs/openapi/gateway-service.yaml) |
 | city | http://localhost:8081/swagger-ui.html | [`docs/openapi/city-service.yaml`](docs/openapi/city-service.yaml) |
 | weather | http://localhost:8082/swagger-ui.html | [`docs/openapi/weather-service.yaml`](docs/openapi/weather-service.yaml) |
 | info | http://localhost:8083/swagger-ui.html | [`docs/openapi/info-service.yaml`](docs/openapi/info-service.yaml) |
 
-Specyfikacje są generowane automatycznie przez Springdoc (`/v3/api-docs`). Pliki w `docs/openapi`
-to eksport z działającego systemu – po zmianie API trzeba je wygenerować ponownie.
+The specifications are generated automatically by Springdoc (`/v3/api-docs`). The files in
+`docs/openapi` are an export from the running system – regenerate them after any API change.
 
 ---
 
-## Przykładowe zapytania
+## Example requests
 
-### 1. Pełny agregat – 200
+### 1. Full aggregate – 200
 
 ```bash
 curl localhost:8080/api/cities/Krakow
@@ -172,17 +172,17 @@ curl localhost:8080/api/cities/Krakow
 }
 ```
 
-*(prognoza i lista atrakcji skrócone – w rzeczywistości 24 wpisy prognozy i 3 atrakcje)*
+*(forecast and attraction list shortened – the real response contains 24 forecast entries and 3 attractions)*
 
-### 2. Inny język i jednostki
+### 2. Different language and units
 
 ```bash
 curl "localhost:8080/api/cities/Berlin?lang=de&units=imperial"
 ```
 
-Nazwa miasta i opisy z niemieckiej Wikipedii, temperatura w °F, kursy względem EUR.
+City name and descriptions from the German Wikipedia, temperature in °F, exchange rates based on EUR.
 
-### 3. Odpowiedź częściowa – 206
+### 3. Partial response – 206
 
 ```bash
 docker compose stop info-service
@@ -208,7 +208,7 @@ HTTP/1.1 206
 }
 ```
 
-### 4. Miasto nie istnieje – 404
+### 4. City not found – 404
 
 ```bash
 curl -i localhost:8080/api/cities/Xyzabc
@@ -226,13 +226,13 @@ curl -i localhost:8080/api/cities/Xyzabc
 }
 ```
 
-### 5. Niepoprawne parametry – 400
+### 5. Invalid parameters – 400
 
 ```bash
 curl -i "localhost:8080/api/cities/Krakow?units=kelvin"
 ```
 
-### 6. Health, readiness, circuit breakery, cache
+### 6. Health, readiness, circuit breakers, cache
 
 ```bash
 curl localhost:8080/actuator/health
@@ -242,71 +242,69 @@ curl localhost:8080/actuator/circuitbreakers
 curl "localhost:8081/actuator/metrics/cache.gets?tag=result:hit"
 ```
 
-Health i readiness dostępne są na każdym serwisie (porty 8080–8083).
+Health and readiness endpoints are available on every service (ports 8080–8083).
 
 ---
 
-## Niezawodność
+## Resilience
 
-### Retry z backoffem (city, weather, info)
-Resilience4j, wywoływany programowo wokół klientów Feign.
-- 3 próby, 500 ms, wykładniczo ×2 (0,5 s → 1 s),
-- ponawiane tylko błędy przejściowe: `429`, `500`, `502`, `503`, `504` i błędy sieci,
-- `404` i `400` nie są ponawiane – ponowienie nic by nie zmieniło.
+### Retry with backoff (city, weather, info)
+Resilience4j, applied programmatically around the Feign clients.
+- 3 attempts, 500 ms, exponential ×2 (0.5 s → 1 s),
+- only transient errors are retried: `429`, `500`, `502`, `503`, `504` and network errors,
+- `404` and `400` are not retried – retrying would not change the result.
 
 ### Circuit breaker + fallback (gateway)
-Osobne breakery `weather` i `info`: okno 10 wywołań, minimum 5, próg 50% błędów,
-stan otwarty 10 s, w półotwartym 2 próbne wywołania. Fallback zwraca pustą sekcję i ustawia
-`meta.degraded=true` → **206**. Awaria city-service nie ma fallbacku – bez miasta nie ma
-czego agregować (404 / 502).
+Separate `weather` and `info` breakers: sliding window of 10 calls, minimum 5, 50% failure
+threshold, 10 s in open state, 2 trial calls in half-open state. The fallback returns an empty
+section and sets `meta.degraded=true` → **206**. A city-service failure has no fallback –
+without a city there is nothing to aggregate (404 / 502).
 
-### Budżet timeoutów
-Serwisy: connect 1 s / read 3 s → najgorszy przypadek z retry ≈ 10,5 s.
-Gateway: read 12 s – większy niż najgorszy przypadek serwisu, więc gateway nie przerwie
-serwisu, który jeszcze ponawia.
+### Timeout budget
+Services: connect 1 s / read 3 s → worst case including retries ≈ 10.5 s.
+Gateway: read 12 s – longer than the worst case of a service, so the gateway does not cut off
+a service that is still retrying.
 
 ### Cache (Caffeine)
-Cache'owane są odpowiedzi zewnętrznych API (adnotacja `@Cacheable` na klientach Feign):
+Responses from external APIs are cached (`@Cacheable` on the Feign clients):
 
-| Cache | Serwis | TTL | Dlaczego |
+| Cache | Service | TTL | Why |
 |---|---|---|---|
-| `nominatim` | city | 24 h | współrzędne miast się nie zmieniają; ostry limit Nominatim (1 req/s) |
-| `open-meteo` | weather | 10 min | pogoda się zmienia, ale Open-Meteo aktualizuje dane co ~15 min |
-| `wikipedia`, `frankfurter` | info | 1 h | atrakcje się nie zmieniają, kursy EBC – raz dziennie |
+| `nominatim` | city | 24 h | city coordinates don't change; strict Nominatim limit (1 req/s) |
+| `open-meteo` | weather | 10 min | weather changes, but Open-Meteo updates its data every ~15 min |
+| `wikipedia`, `frankfurter` | info | 1 h | attractions don't change, ECB rates are published once a day |
 
-Błędy nie są cache'owane. Gateway celowo nie ma cache'a – zapamiętałby odpowiedź częściową (206)
-i serwował ją także po powrocie serwisu.
+Errors are not cached. The gateway deliberately has no cache – it would store a partial
+response (206) and keep serving it after the failed service has recovered.
 
 ---
 
-## Obserwowalność
+## Observability
 
-- **Health / readiness / liveness** – Actuator na każdym serwisie.
-- **Metryki** – `/actuator/metrics` (m.in. HTTP, Feign, statystyki cache'a).
-- **Circuit breakery** – `/actuator/circuitbreakers` w gatewayu, stan breakerów także w health.
-- **Tracing** – Micrometer Tracing (Brave). Jedno `traceId` przechodzi przez gateway i wszystkie
-  serwisy (propagowane w nagłówkach przez Feign, także do wątków puli w gatewayu), widoczne
-  w każdej linii logów:
+- **Health / readiness / liveness** – Actuator on every service.
+- **Metrics** – `/actuator/metrics` (HTTP, Feign, cache statistics, among others).
+- **Circuit breakers** – `/actuator/circuitbreakers` on the gateway, breaker state also included in health.
+- **Tracing** – Micrometer Tracing (Brave). A single `traceId` flows through the gateway and all
+  services (propagated in headers by Feign, including to the gateway's worker threads) and is
+  visible in every log line:
 
 ```
 gateway-service-1 | ... [6b27c245...-97aedc16...] Aggregating city: Krakow
-city-service-1    | ... [6b27c245...-1f3a...    ] Looking up city: Krakow
+city-service-1    | ... [6b27c245...-1f3a...    ] Looking up city: krakow
 ```
 
 ---
 
-## Testy
+## Tests
 
 ```bash
 cd weather-service && ./mvnw test
 ```
-(analogicznie w pozostałych modułach; wymaga JDK 17+)
+(same for the other modules; requires JDK 17+)
 
-- **Jednostkowe** (JUnit 5 + AssertJ): mapowanie kodów pogody, mappery DTO.
-- **Integracyjne** (`@SpringBootTest` + WireMock): każdy serwis ma testy z zestubowanymi
-  zewnętrznymi API, m.in.:
-    - city: miasto znalezione / nie znalezione (404), nagłówek `User-Agent`,
-    - info: brak kursu dla waluty spoza EBC → `fx: null`, atrakcje dalej zwracane,
-    - gateway: pełny agregat (200), awaria info-service → **206 + `degraded`**, miasto nie istnieje → 404.
-
----
+- **Unit** (JUnit 5 + AssertJ): weather code mapping, DTO mappers.
+- **Integration** (`@SpringBootTest` + WireMock): every service has tests with stubbed
+  external APIs, including:
+  - city: city found / not found (404), `User-Agent` header,
+  - info: no rate for a non-ECB currency → `fx: null`, attractions still returned,
+  - gateway: full aggregate (200), info-service failure → **206 + `degraded`**, city not found → 404.
