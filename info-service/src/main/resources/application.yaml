@@ -31,6 +31,7 @@ management:
 clients:
   wikipedia:
     url: https://pl.wikipedia.org
+    url-template: https://%s.wikipedia.org
     user-agent: city-info-aggregator (https://github.com/miszunXD/city-info-aggregator)
   frankfurter:
     url: https://api.frankfurter.dev

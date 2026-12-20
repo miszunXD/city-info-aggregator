@@ -13,6 +13,7 @@ import feign.FeignException;
 import io.github.resilience4j.retry.RetryRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
@@ -33,6 +34,9 @@ public class InfoService {
     private final CurrencyResolver currencyResolver;
     private final RetryRegistry retryRegistry;
 
+    @Value("${clients.wikipedia.url-template}")
+    private String wikipediaUrlTemplate;
+
     public InfoResponse getInfo(double lat, double lon, String lang, int limit, String country) {
         log.info("Fetching info for lat: {}, lon: {}, country: {}", lat, lon, country);
         List<InfoItem> attractions = findAttractions(lat, lon, lang, limit);
@@ -41,7 +45,7 @@ public class InfoService {
     }
 
     private List<InfoItem> findAttractions(double lat, double lon, String lang, int limit) {
-        URI baseUrl = URI.create("https://" + lang + ".wikipedia.org");
+        URI baseUrl = URI.create(String.format(wikipediaUrlTemplate, lang));
         String coordinates = lat + "|" + lon;
         WikipediaResponse response = retryRegistry.retry("wikipedia")
                 .executeSupplier(() -> wikipediaClient.findNearby(baseUrl, coordinates, limit));

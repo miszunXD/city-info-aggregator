@@ -8,7 +8,7 @@ public class WikipediaConfig {
 
     @Bean
     public RequestInterceptor userAgentInterceptor(
-            @Value("${clients.wikipedia.user-agent") String userAgent) {
+            @Value("${clients.wikipedia.user-agent}") String userAgent) {
                 return template -> template.header("User-Agent", userAgent);
     }
 }
