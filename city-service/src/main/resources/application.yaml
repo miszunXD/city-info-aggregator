@@ -1,0 +1,54 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: city-service
+  cloud:
+    openfeign:
+      client:
+        config:
+          nominatim:
+            connect-timeout: 1000
+            read-timeout: 3000
+  cache:
+    cache-names: nominatim
+    caffeine:
+      spec: maximumSize=1000,expireAfterWrite=24h,recordStats
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+
+clients:
+  nominatim:
+    url: https://nominatim.openstreetmap.org
+    user-agent: city-info-aggregator (https://github.com/miszunXD/city-info-aggregator)
+
+resilience4j:
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - feign.RetryableException
+          - feign.FeignException$TooManyRequests
+          - feign.FeignException$InternalServerError
+          - feign.FeignException$BadGateway
+          - feign.FeignException$ServiceUnavailable
+          - feign.FeignException$GatewayTimeout
+    instances:
+      nominatim:
+        base-config: default

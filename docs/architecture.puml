@@ -1,0 +1,23 @@
+@startuml
+title City Info Aggregator - architecture
+
+actor Client
+rectangle "gateway-service :8080" as GW
+rectangle "city-service :8081" as CITY
+rectangle "weather-service :8082" as WEATHER
+rectangle "info-service :8083" as INFO
+
+cloud "Nominatim (OSM)" as NOM
+cloud "Open-Meteo" as OM
+cloud "Wikipedia GeoSearch" as WIKI
+cloud "Frankfurter (ECB)" as FX
+
+Client --> GW : GET /api/cities/{city}
+GW --> CITY : 1. /internal/city
+GW --> WEATHER : 2a. /internal/weather (parallel, circuit breaker)
+GW --> INFO : 2b. /internal/info (parallel, circuit breaker)
+CITY --> NOM
+WEATHER --> OM
+INFO --> WIKI
+INFO --> FX
+@enduml

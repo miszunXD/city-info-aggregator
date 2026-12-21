@@ -1,0 +1,58 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: weather-service
+  cloud:
+    openfeign:
+      client:
+        config:
+          open-meteo:
+            logger-level: basic
+            connect-timeout: 1000
+            read-timeout: 3000
+  cache:
+    cache-names: open-meteo
+    caffeine:
+      spec: maximumSize=1000,expireAfterWrite=10m,recordStats
+
+logging:
+  level:
+    com.miszunXD.cityinfo.weather.client: DEBUG
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+
+clients:
+  open-meteo:
+    url: https://api.open-meteo.com
+
+resilience4j:
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - feign.RetryableException
+          - feign.FeignException$TooManyRequests
+          - feign.FeignException$InternalServerError
+          - feign.FeignException$BadGateway
+          - feign.FeignException$ServiceUnavailable
+          - feign.FeignException$GatewayTimeout
+    instances:
+      open-meteo:
+        base-config: default

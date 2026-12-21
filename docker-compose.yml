@@ -1,0 +1,29 @@
+services:
+
+  city-service:
+    build: ./city-service
+    ports:
+      - "8081:8081"
+
+  weather-service:
+    build: ./weather-service
+    ports:
+      - "8082:8082"
+
+  info-service:
+    build: ./info-service
+    ports:
+      - "8083:8083"
+
+  gateway-service:
+    build: ./gateway-service
+    ports:
+      - "8080:8080"
+    environment:
+      CLIENTS_CITYSERVICE_URL: http://city-service:8081
+      CLIENTS_WEATHERSERVICE_URL: http://weather-service:8082
+      CLIENTS_INFOSERVICE_URL: http://info-service:8083
+    depends_on:
+      - city-service
+      - weather-service
+      - info-service

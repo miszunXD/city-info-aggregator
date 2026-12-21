@@ -1,0 +1,62 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: info-service
+  cloud:
+    openfeign:
+      client:
+        config:
+          wikipedia:
+            connect-timeout: 1000
+            read-timeout: 3000
+          frankfurter:
+            connect-timeout: 1000
+            read-timeout: 3000
+  cache:
+    cache-names: wikipedia,frankfurter
+    caffeine:
+      spec: maximumSize=1000,expireAfterWrite=1h,recordStats
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+
+clients:
+  wikipedia:
+    url: https://pl.wikipedia.org
+    url-template: https://%s.wikipedia.org
+    user-agent: city-info-aggregator (https://github.com/miszunXD/city-info-aggregator)
+  frankfurter:
+    url: https://api.frankfurter.dev
+
+resilience4j:
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - feign.RetryableException
+          - feign.FeignException$TooManyRequests
+          - feign.FeignException$InternalServerError
+          - feign.FeignException$BadGateway
+          - feign.FeignException$ServiceUnavailable
+          - feign.FeignException$GatewayTimeout
+    instances:
+      wikipedia:
+        base-config: default
+      frankfurter:
+        base-config: default
