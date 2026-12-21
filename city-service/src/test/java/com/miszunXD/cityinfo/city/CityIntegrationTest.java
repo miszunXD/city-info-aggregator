@@ -41,7 +41,7 @@ class CityIntegrationTest {
     void shouldReturnCityFromNominatim() {
         // given
         nominatim.stubFor(get(urlPathEqualTo("/search"))
-                .withQueryParam("q", equalTo("Krakow"))
+                .withQueryParam("q", equalTo("krakow"))
                 .withQueryParam("accept-language", equalTo("pl"))
                 .willReturn(okJson("""
                         [

@@ -1,6 +1,7 @@
 package com.miszunXD.cityinfo.weather;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.miszunXD.cityinfo.weather.dto.WeatherDto;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -12,11 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
-import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -71,5 +68,29 @@ class WeatherIntegrationTest {
         assertThat(body.forecastHours().get(0).t()).isEqualTo("2025-09-23T12:00Z");
 
         openMeteo.verify(1, getRequestedFor(urlPathEqualTo("/v1/forecast")));
+    }
+
+    @Test
+    void shouldRetryAndSucceedAfter503() {
+        openMeteo.stubFor(get(urlPathEqualTo("/v1/forecast")).inScenario("retry")
+                .whenScenarioStateIs(Scenario.STARTED)
+                .willReturn(aResponse().withStatus(503))
+                .willSetStateTo("recovered"));
+
+        openMeteo.stubFor(get(urlPathEqualTo("/v1/forecast")).inScenario("retry")
+                .whenScenarioStateIs("recovered")
+                .willReturn(okJson("""
+                    {
+                      "current": {"temperature_2m": 5.0, "apparent_temperature": 3.0, "weather_code": 0},
+                      "hourly": {"time": ["2026-12-21T12:00"], "temperature_2m": [5.0]}
+                    }
+                    """)));
+
+        // inne współrzędne niż w pierwszym teście, żeby ominąć cache
+        ResponseEntity<WeatherDto> response = restTemplate.getForEntity(
+                "/internal/weather?lat=52.52&lon=13.40&units=metric", WeatherDto.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        openMeteo.verify(2, getRequestedFor(urlPathEqualTo("/v1/forecast")));
     }
 }
